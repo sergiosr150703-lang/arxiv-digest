@@ -27,7 +27,7 @@ GEMINI_MODEL = "gemini-3.5-flash-lite"
 MAX_POR_CATEGORIA = 100
 MAX_NUEVOS_PRIMERA_VEZ = 30
 MAX_NUEVOS_DIARIO = 120
-TAMANO_LOTE_IA = 15
+TAMANO_LOTE_IA = 5
 SEEN_FILE = "seen.json"
 
 # Rúbrica de interés científico (ajústala cuando cambie tu línea)
