@@ -27,7 +27,7 @@ GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
 MAX_POR_CATEGORIA = 100
 MAX_NUEVOS_PRIMERA_VEZ = 30
 MAX_NUEVOS_DIARIO = 120
-TAMANO_LOTE_IA = 10
+TAMANO_LOTE_IA = 15
 SEEN_FILE = "seen.json"
 
 # Rúbrica de interés científico (ajústala cuando cambie tu línea)
@@ -201,60 +201,6 @@ def llamar_gemini(lote):
                 raise ultimo_error from e
 
     raise ultimo_error
-
-    prompt = (
-        f"{RUBRICA}\n\n"
-        "Devuelve ÚNICAMENTE un array JSON (sin texto adicional ni explicaciones fuera del JSON), "
-        "con un objeto por cada artículo y exactamente estas claves:\n"
-        '- "id": string (el ID exacto recibido)\n'
-        '- "score": entero de 1 a 5\n'
-        '- "observables": lista corta de strings (p. ej. ["rayos gamma", "colisionadores"])\n'
-        '- "motivo": string (1 frase en español explicando por qué encaja o no)\n'
-        '- "resumen": string (2 líneas en español con qué hacen y qué concluyen)\n\n'
-        "ARTÍCULOS:\n\n" + "\n\n---\n\n".join(bloque)
-    )
-
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
-    body = json.dumps(
-        {
-            "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {
-                "responseMimeType": "application/json",
-                "temperature": 0.1,
-            },
-        }
-    ).encode("utf-8")
-
-    req = urllib.request.Request(
-        url,
-        data=body,
-        method="POST",
-        headers={
-            "Content-Type": "application/json",
-            "x-goog-api-key": GEMINI_API_KEY,
-        },
-    )
-
-    for intento in range(2):
-        try:
-            with urllib.request.urlopen(req, timeout=90) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            break
-        except urllib.error.HTTPError as e:
-            detalle = e.read().decode("utf-8", errors="ignore")
-            if e.code in (429, 500, 503) and intento == 0:
-                print(f"Aviso HTTP {e.code}. Reintentando en 10 segundos...")
-                time.sleep(10)
-                continue
-            raise RuntimeError(f"Error de Gemini (HTTP {e.code}): {detalle}") from e
-
-    texto = data["candidates"][0]["content"]["parts"][0]["text"].strip()
-    texto = re.sub(r"^```(?:json)?\s*|\s*```$", "", texto, flags=re.IGNORECASE).strip()
-    resultado = json.loads(texto)
-    if not isinstance(resultado, list):
-        raise ValueError("La respuesta de Gemini no es una lista JSON válida.")
-    return resultado
-
 
 def construir_correo(evaluados, total_revisados, es_primera_vez):
     fecha = dt.date.today().isoformat()
