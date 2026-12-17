@@ -15,13 +15,13 @@ from email.mime.text import MIMEText
 # ==================== CONFIGURACIÓN (LO ÚNICO QUE TOCAS) ====================
 
 # Categorías de arXiv que quieres vigilar
-CATEGORIAS = ["hep-ph"]#, "hep-th", "astro-ph.HE", "astro-ph.CO", "astro-ph.GA", "physics.comp-ph"]
+CATEGORIAS = ["hep-ph"]#, "astro-ph.HE"]
 
 # Puntuación mínima (de 1 a 5) para destacar un artículo en el correo
 UMBRAL_MINIMO = 4
 
 # Identificador exacto del modelo en Google AI Studio (cópialo del Paso 2)
-GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 # Límites de seguridad para evitar saturaciones
 MAX_POR_CATEGORIA = 100
@@ -153,6 +153,7 @@ def llamar_gemini(lote):
         "ARTÍCULOS:\n\n" + "\n\n---\n\n".join(bloque)
     )
 
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
     body = json.dumps(
         {
             "contents": [{"parts": [{"text": prompt}]}],
@@ -163,44 +164,36 @@ def llamar_gemini(lote):
         }
     ).encode("utf-8")
 
-    esperas = [15, 30, 60]
-    ultimo_error = None
+    req = urllib.request.Request(
+        url,
+        data=body,
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "x-goog-api-key": GEMINI_API_KEY,
+        },
+    )
 
-    for modelo in GEMINI_MODELS:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
-        req = urllib.request.Request(
-            url,
-            data=body,
-            method="POST",
-            headers={
-                "Content-Type": "application/json",
-                "x-goog-api-key": GEMINI_API_KEY,
-            },
-        )
+    for intento in range(2):
+        try:
+            with urllib.request.urlopen(req, timeout=90) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as e:
+            detalle = e.read().decode("utf-8", errors="ignore")
+            if e.code in (429, 500, 503) and intento == 0:
+                print(f"Aviso HTTP {e.code}. Reintentando en 10 segundos...")
+                time.sleep(10)
+                continue
+            raise RuntimeError(f"Error de Gemini (HTTP {e.code}): {detalle}") from e
 
-        for intento, espera in enumerate(esperas + [None]):
-            try:
-                with urllib.request.urlopen(req, timeout=90) as resp:
-                    data = json.loads(resp.read().decode("utf-8"))
-                texto = data["candidates"][0]["content"]["parts"][0]["text"].strip()
-                texto = re.sub(r"^```(?:json)?\s*|\s*```$", "", texto, flags=re.IGNORECASE).strip()
-                resultado = json.loads(texto)
-                if not isinstance(resultado, list):
-                    raise ValueError("La respuesta de Gemini no es una lista JSON válida.")
-                return resultado
-            except urllib.error.HTTPError as e:
-                detalle = e.read().decode("utf-8", errors="ignore")
-                ultimo_error = RuntimeError(f"Error de Gemini con {modelo} (HTTP {e.code}): {detalle}")
-                if e.code in (429, 500, 503) and espera is not None:
-                    print(f"Aviso HTTP {e.code} con {modelo}. Reintentando en {espera} s...")
-                    time.sleep(espera)
-                    continue
-                if e.code in (429, 500, 503):
-                    print(f"{modelo} sigue saturado. Probando siguiente modelo de respaldo...")
-                    break
-                raise ultimo_error from e
+    texto = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+    texto = re.sub(r"^```(?:json)?\s*|\s*```$", "", texto, flags=re.IGNORECASE).strip()
+    resultado = json.loads(texto)
+    if not isinstance(resultado, list):
+        raise ValueError("La respuesta de Gemini no es una lista JSON válida.")
+    return resultado
 
-    raise ultimo_error
 
 def construir_correo(evaluados, total_revisados, es_primera_vez):
     fecha = dt.date.today().isoformat()
@@ -297,6 +290,12 @@ def enviar_correo(asunto, texto_plano, cuerpo_html):
 
 
 def main():
+    if GEMINI_MODEL == "PON_AQUI_EL_MODELO":
+        raise ValueError(
+            "Sustituye PON_AQUI_EL_MODELO en arxiv_digest.py por el código del modelo "
+            "que aparece en Google AI Studio."
+        )
+
     vistos = cargar_vistos()
     es_primera_vez = len(vistos) == 0
 
