@@ -15,7 +15,7 @@ from email.mime.text import MIMEText
 # ==================== CONFIGURACIÓN (LO ÚNICO QUE TOCAS) ====================
 
 # Categorías de arXiv que quieres vigilar
-CATEGORIAS = ["hep-ph", "hep-th", "astro-ph.HE", "astro-ph.CO", "astro-ph.GA", "physics.comp-ph"]
+CATEGORIAS = ["hep-ph"]#, "hep-th", "astro-ph.HE", "astro-ph.CO", "astro-ph.GA", "physics.comp-ph"]
 
 # Puntuación mínima (de 1 a 5) para destacar un artículo en el correo
 UMBRAL_MINIMO = 4
@@ -27,7 +27,7 @@ GEMINI_MODEL = "gemini-3.5-flash-lite"
 MAX_POR_CATEGORIA = 100
 MAX_NUEVOS_PRIMERA_VEZ = 30
 MAX_NUEVOS_DIARIO = 120
-TAMANO_LOTE_IA = 5
+TAMANO_LOTE_IA = 1
 SEEN_FILE = "seen.json"
 
 # Rúbrica de interés científico (ajústala cuando cambie tu línea)
