@@ -351,12 +351,6 @@ def enviar_correo(asunto, texto_plano, cuerpo_html):
 
 
 def main():
-    if GEMINI_MODEL == "PON_AQUI_EL_MODELO":
-        raise ValueError(
-            "Sustituye PON_AQUI_EL_MODELO en arxiv_digest.py por el código del modelo "
-            "que aparece en Google AI Studio."
-        )
-
     vistos = cargar_vistos()
     es_primera_vez = len(vistos) == 0
 
