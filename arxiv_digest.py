@@ -21,7 +21,7 @@ CATEGORIAS = ["hep-ph"]#, "hep-th", "astro-ph.HE", "astro-ph.CO", "astro-ph.GA",
 UMBRAL_MINIMO = 4
 
 # Identificador exacto del modelo en Google AI Studio (cópialo del Paso 2)
-GEMINI_MODEL = "gemini-3.5-flash-lite"
+GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
 
 # Límites de seguridad para evitar saturaciones
 MAX_POR_CATEGORIA = 100
@@ -140,6 +140,67 @@ def llamar_gemini(lote):
             f"Categorías: {', '.join(art['categorias'])}\n"
             f"Abstract: {art['abstract']}"
         )
+
+    prompt = (
+        f"{RUBRICA}\n\n"
+        "Devuelve ÚNICAMENTE un array JSON (sin texto adicional ni explicaciones fuera del JSON), "
+        "con un objeto por cada artículo y exactamente estas claves:\n"
+        '- "id": string (el ID exacto recibido)\n'
+        '- "score": entero de 1 a 5\n'
+        '- "observables": lista corta de strings (p. ej. ["rayos gamma", "colisionadores"])\n'
+        '- "motivo": string (1 frase en español explicando por qué encaja o no)\n'
+        '- "resumen": string (2 líneas en español con qué hacen y qué concluyen)\n\n'
+        "ARTÍCULOS:\n\n" + "\n\n---\n\n".join(bloque)
+    )
+
+    body = json.dumps(
+        {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "responseMimeType": "application/json",
+                "temperature": 0.1,
+            },
+        }
+    ).encode("utf-8")
+
+    esperas = [15, 30, 60]
+    ultimo_error = None
+
+    for modelo in GEMINI_MODELS:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
+        req = urllib.request.Request(
+            url,
+            data=body,
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": GEMINI_API_KEY,
+            },
+        )
+
+        for intento, espera in enumerate(esperas + [None]):
+            try:
+                with urllib.request.urlopen(req, timeout=90) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                texto = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+                texto = re.sub(r"^```(?:json)?\s*|\s*```$", "", texto, flags=re.IGNORECASE).strip()
+                resultado = json.loads(texto)
+                if not isinstance(resultado, list):
+                    raise ValueError("La respuesta de Gemini no es una lista JSON válida.")
+                return resultado
+            except urllib.error.HTTPError as e:
+                detalle = e.read().decode("utf-8", errors="ignore")
+                ultimo_error = RuntimeError(f"Error de Gemini con {modelo} (HTTP {e.code}): {detalle}")
+                if e.code in (429, 500, 503) and espera is not None:
+                    print(f"Aviso HTTP {e.code} con {modelo}. Reintentando en {espera} s...")
+                    time.sleep(espera)
+                    continue
+                if e.code in (429, 500, 503):
+                    print(f"{modelo} sigue saturado. Probando siguiente modelo de respaldo...")
+                    break
+                raise ultimo_error from e
+
+    raise ultimo_error
 
     prompt = (
         f"{RUBRICA}\n\n"
