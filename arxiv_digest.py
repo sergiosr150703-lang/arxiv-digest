@@ -21,7 +21,7 @@ CATEGORIAS = ["hep-ph", "hep-th", "astro-ph.HE", "astro-ph.CO", "astro-ph.GA", "
 UMBRAL_MINIMO = 4
 
 # Identificador exacto del modelo en Google AI Studio (cópialo del Paso 2)
-GEMINI_MODEL = "gemini-3.8-flash"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 # Límites de seguridad para evitar saturaciones
 MAX_POR_CATEGORIA = 100
